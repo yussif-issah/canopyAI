@@ -1,0 +1,66 @@
+# ─── WEB FRAMEWORK ───────────────────────
+fastapi==0.111.0
+uvicorn[standard]==0.29.0
+python-multipart==0.0.9
+httpx==0.27.0
+
+# ─── DATABASE ────────────────────────────
+sqlalchemy[asyncio]==2.0.30
+#asyncpg==0.29.0
+alembic==1.13.1
+geoalchemy2==0.15.1
+#psycopg2-binary==2.9.9
+
+# ─── AUTH & SECURITY ─────────────────────
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+#pydantic[email]==2.7.1
+#pydantic-settings==2.2.1
+
+# ─── BACKGROUND TASKS ────────────────────
+celery[redis]==5.3.6
+redis==5.0.4
+flower==2.0.1
+
+# ─── GEOSPATIAL ──────────────────────────
+earthengine-api==0.1.401
+rasterio==1.4.4
+geopandas==0.14.4
+#shapely==2.0.4
+#pyproj==3.6.1
+#fiona==1.9.6
+
+# ─── ML / AI ─────────────────────────────
+#torch==2.3.0
+torchgeo==0.5.2
+numpy==2.4.1
+#scikit-learn==1.4.2
+#pillow==10.3.0
+opencv-python-headless==4.9.0.80
+rtree==1.2.0
+# ─── PAYMENTS ────────────────────────────
+stripe==9.9.0
+
+# ─── EMAIL ───────────────────────────────
+resend==1.1.0
+jinja2==3.1.4
+
+# ─── PDF GENERATION ──────────────────────
+weasyprint==62.1
+#matplotlib==3.8.4
+folium==0.16.0
+
+# ─── MONITORING ──────────────────────────
+sentry-sdk[fastapi]==2.3.1
+
+# ─── STORAGE ─────────────────────────────
+google-cloud-storage==2.16.0
+boto3==1.34.109
+
+# ─── UTILITIES ───────────────────────────
+python-dotenv==1.0.1
+aiofiles==23.2.1
+loguru==0.7.2
+tenacity==8.3.0
+pytz==2024.1
+pandas==2.2.2

@@ -1,0 +1,133 @@
+version: "3.9"
+
+services:
+
+  # ─── PostgreSQL + PostGIS ───────────────
+  db:
+    image: postgis/postgis:15-3.3
+    container_name: canopyai_db
+    environment:
+      POSTGRES_DB: canopyai
+      POSTGRES_USER: canopyai
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infrastructure/scripts/init_db.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U canopyai"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ─── Redis ──────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: canopyai_redis
+    command: redis-server --requirepass ${REDIS_PASSWORD}
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # ─── FastAPI Backend ────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: canopyai_backend
+    env_file: ./backend/.env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://canopyai:${POSTGRES_PASSWORD}@db:5432/canopyai
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+    volumes:
+      - ./backend:/app
+      - ml_models:/app/ml_models
+      - satellite_data:/app/satellite_data
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+  # ─── Celery Worker ──────────────────────
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: canopyai_worker
+    env_file: ./backend/.env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://canopyai:${POSTGRES_PASSWORD}@db:5432/canopyai
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+    volumes:
+      - ./backend:/app
+      - ml_models:/app/ml_models
+      - satellite_data:/app/satellite_data
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: celery -A app.tasks.worker worker --loglevel=info --concurrency=4
+
+  # ─── Celery Beat (Scheduler) ────────────
+  beat:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: canopyai_beat
+    env_file: ./backend/.env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://canopyai:${POSTGRES_PASSWORD}@db:5432/canopyai
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+    volumes:
+      - ./backend:/app
+    depends_on:
+      - redis
+      - worker
+    command: celery -A app.tasks.worker beat --loglevel=info --scheduler django_celery_beat.schedulers:DatabaseScheduler
+
+  # ─── Flower (Celery Monitor) ────────────
+  flower:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: canopyai_flower
+    env_file: ./backend/.env
+    environment:
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+    ports:
+      - "5555:5555"
+    depends_on:
+      - redis
+      - worker
+    command: celery -A app.tasks.worker flower --port=5555
+
+  # ─── Nginx ──────────────────────────────
+  nginx:
+    image: nginx:alpine
+    container_name: canopyai_nginx
+    volumes:
+      - ./infrastructure/nginx/nginx.conf:/etc/nginx/nginx.conf
+      - ./frontend/dist:/usr/share/nginx/html
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
+  redis_data:
+  ml_models:
+  satellite_data:
